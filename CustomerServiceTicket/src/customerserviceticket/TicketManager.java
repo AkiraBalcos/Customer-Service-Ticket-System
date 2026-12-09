@@ -1,71 +1,54 @@
+
 package customerserviceticket;
 
 public class TicketManager {
 
-    // NODE CLASS
-    private static class Node {
-        Ticket ticket;
-        Node next;
+    private final TicketPriorityQueue activeTickets;
+    private final ResolvedTicketList resolvedTickets;
 
-        Node(Ticket ticket) {
-            this.ticket = ticket;
-            this.next = null;
-        }
-    }
-
-    // LINKED LIST POINTERS
-    private Node head;
-    private int size;
-
-    // CONSTRUCTOR
     public TicketManager() {
-        head = null;
-        size = 0;
+        activeTickets = new TicketPriorityQueue();
+        resolvedTickets = new ResolvedTicketList();
     }
 
-    // ADD TICKET
+    // Add a ticket to the correct storage.
     public boolean addTicket(Ticket ticket) {
 
-        if (ticket == null || searchTicket(ticket.getTicketId()) != null) {
+        if (ticket == null) {
             return false;
         }
 
-        Node newNode = new Node(ticket);
-
-        if (head == null) {
-            head = newNode;
-        } else {
-            Node current = head;
-
-            while (current.next != null) {
-                current = current.next;
-            }
-
-            current.next = newNode;
+        // Prevent duplicate ticket IDs in both lists.
+        if (searchTicket(ticket.getTicketId()) != null) {
+            return false;
         }
 
-        size++;
-        return true;
+        // Resolved tickets go directly to the archive.
+        if (ticket.getStatus().equals("Resolved")) {
+            return resolvedTickets.addTicket(ticket);
+        }
+
+        // Pending and In Progress tickets go to the priority queue.
+        return activeTickets.enqueue(ticket);
     }
 
-    // SEARCH TICKET - MANUAL LINEAR SEARCH
+    // Search active tickets first, then resolved tickets.
     public Ticket searchTicket(String ticketId) {
 
-        Node current = head;
-
-        while (current != null) {
-
-            if (current.ticket.getTicketId().equalsIgnoreCase(ticketId)) {
-                return current.ticket;
-            }
-
-            current = current.next;
+        if (ticketId == null) {
+            return null;
         }
 
-        return null;
+        Ticket ticket = activeTickets.searchTicket(ticketId);
+
+        if (ticket != null) {
+            return ticket;
+        }
+
+        return resolvedTickets.searchTicket(ticketId);
     }
 
-    // UPDATE TICKET STATUS
+    // Update a ticket's status and move it when necessary.
     public boolean updateTicketStatus(String ticketId, String newStatus) {
 
         Ticket ticket = searchTicket(ticketId);
@@ -74,62 +57,109 @@ public class TicketManager {
             return false;
         }
 
+        String oldStatus = ticket.getStatus();
+
+        // Validate the new status before moving the ticket.
         ticket.setStatus(newStatus);
-        return true;
-    }
 
-    // DELETE TICKET
-    public boolean deleteTicket(String ticketId) {
+        // If the ticket is already resolved, keep it in the archive
+        // unless it is being reopened.
+        if (oldStatus.equals("Resolved")) {
 
-        if (head == null || ticketId == null) {
-            return false;
-        }
-
-        if (head.ticket.getTicketId().equalsIgnoreCase(ticketId)) {
-            head = head.next;
-            size--;
-            return true;
-        }
-
-        Node current = head;
-
-        while (current.next != null) {
-
-            if (current.next.ticket.getTicketId().equalsIgnoreCase(ticketId)) {
-                current.next = current.next.next;
-                size--;
+            if (newStatus.equals("Resolved")) {
                 return true;
             }
 
-            current = current.next;
+            // Reopen: add it to the active queue first.
+            if (!activeTickets.enqueue(ticket)) {
+                ticket.setStatus(oldStatus);
+                return false;
+            }
+
+            resolvedTickets.removeTicket(ticketId);
+            return true;
         }
 
-        return false;
+        // If an active ticket becomes resolved, move it to the archive.
+        if (newStatus.equals("Resolved")) {
+
+            if (!resolvedTickets.addTicket(ticket)) {
+                ticket.setStatus(oldStatus);
+                return false;
+            }
+
+            activeTickets.removeTicket(ticketId);
+            return true;
+        }
+
+        // It remains active if the status is Pending or In Progress.
+        return true;
     }
 
-    // GET TICKET COUNT
+    // Delete a ticket from either storage.
+    public boolean deleteTicket(String ticketId) {
+
+        if (activeTickets.removeTicket(ticketId)) {
+            return true;
+        }
+
+        return resolvedTickets.removeTicket(ticketId);
+    }
+
+    // Number of active tickets.
     public int getSize() {
-        return size;
+        return activeTickets.getSize();
     }
 
-    // CHECK IF EMPTY
-    public boolean isEmpty() {
-        return head == null;
-    }
-
-    // GET TICKET BY POSITION
+    // Get an active ticket by its position.
     public Ticket getTicketAt(int index) {
-
-        if (index < 0 || index >= size) {
-            return null;
-        }
-
-        Node current = head;
-
-        for (int i = 0; i < index; i++) {
-            current = current.next;
-        }
-
-        return current.ticket;
+        return activeTickets.getTicketAt(index);
     }
+
+    // Number of resolved tickets.
+    public int getResolvedSize() {
+        return resolvedTickets.getSize();
+    }
+
+    // Get a resolved ticket by its position.
+    public Ticket getResolvedTicketAt(int index) {
+        return resolvedTickets.getTicketAt(index);
+    }
+
+    public boolean isEmpty() {
+        return activeTickets.isEmpty()
+                && resolvedTickets.isEmpty();
+    }
+        public Ticket[] getActiveTicketsSortedByCustomerName() {
+
+    int size = activeTickets.getSize();
+
+    Ticket[] sortedTickets = new Ticket[size];
+
+    // Copy active tickets into a temporary array.
+    for (int i = 0; i < size; i++) {
+        sortedTickets[i] = activeTickets.getTicketAt(i);
+    }
+
+    // Bubble Sort: Customer Name (A-Z).
+    for (int i = 0; i < size - 1; i++) {
+
+        for (int j = 0; j < size - i - 1; j++) {
+
+            String name1 = sortedTickets[j].getCustomerName();
+            String name2 = sortedTickets[j + 1].getCustomerName();
+
+            if (name1.compareToIgnoreCase(name2) > 0) {
+
+                Ticket temp = sortedTickets[j];
+
+                sortedTickets[j] = sortedTickets[j + 1];
+                sortedTickets[j + 1] = temp;
+            }
+        }
+    }
+
+    return sortedTickets;
 }
+    }
+

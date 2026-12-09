@@ -3,25 +3,31 @@ package customerserviceticket;
 
 public class Ticket {
 
-    // PRIVATE ATTRIBUTES (ENCAPSULATION)
     private String ticketId;
     private String customerName;
     private String category;
     private String description;
     private String status;
+    private String priority;
 
-    // CONSTRUCTOR
     public Ticket(String ticketId, String customerName,
                   String category, String description, String status) {
+
+        this(ticketId, customerName, category, description, status, "Medium");
+    }
+
+    public Ticket(String ticketId, String customerName,
+                  String category, String description,
+                  String status, String priority) {
 
         setTicketId(ticketId);
         setCustomerName(customerName);
         setCategory(category);
         setDescription(description);
         setStatus(status);
+        setPriority(priority);
     }
 
-    // GETTERS
     public String getTicketId() {
         return ticketId;
     }
@@ -42,11 +48,15 @@ public class Ticket {
         return status;
     }
 
-    // SETTERS WITH VALIDATION
+    public String getPriority() {
+        return priority;
+    }
+
     public void setTicketId(String ticketId) {
         if (ticketId == null || ticketId.trim().isEmpty()) {
             throw new IllegalArgumentException("Ticket ID is required.");
         }
+
         this.ticketId = ticketId.trim();
     }
 
@@ -54,6 +64,7 @@ public class Ticket {
         if (customerName == null || customerName.trim().isEmpty()) {
             throw new IllegalArgumentException("Customer name is required.");
         }
+
         this.customerName = customerName.trim();
     }
 
@@ -61,6 +72,7 @@ public class Ticket {
         if (category == null || category.trim().isEmpty()) {
             throw new IllegalArgumentException("Category is required.");
         }
+
         this.category = category.trim();
     }
 
@@ -68,6 +80,7 @@ public class Ticket {
         if (description == null || description.trim().isEmpty()) {
             throw new IllegalArgumentException("Description is required.");
         }
+
         this.description = description.trim();
     }
 
@@ -86,5 +99,20 @@ public class Ticket {
 
         this.status = cleanStatus;
     }
-}
 
+    public void setPriority(String priority) {
+        if (priority == null || priority.trim().isEmpty()) {
+            throw new IllegalArgumentException("Priority is required.");
+        }
+
+        String cleanPriority = priority.trim();
+
+        if (!cleanPriority.equals("High")
+                && !cleanPriority.equals("Medium")
+                && !cleanPriority.equals("Low")) {
+            throw new IllegalArgumentException("Invalid ticket priority.");
+        }
+
+        this.priority = cleanPriority;
+    }
+}
